@@ -95,9 +95,9 @@
                         <div class="col-md-6">
                             <p><strong>Email:</strong> @ViewBag.Usuario.Email</p>
                             <p><strong>Última conexión:</strong> 
-                                @if (ViewBag.Usuario.UltimaConexion.HasValue)
+                                @if (ViewBag.Usuario?.UltimaConexion != null)
                                 {
-                                    @ViewBag.Usuario.UltimaConexion.Value.ToString("dd/MM/yyyy HH:mm")
+                                    @ViewBag.Usuario.UltimaConexion?.ToString("dd/MM/yyyy HH:mm")
                                 }
                                 else
                                 {
