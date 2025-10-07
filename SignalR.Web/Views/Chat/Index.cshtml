@@ -1,0 +1,113 @@
+@{
+    ViewData["Title"] = "Chat";
+}
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5><i class="fas fa-door-open me-2"></i>Salas Disponibles</h5>
+            </div>
+            <div class="card-body">
+                @if (ViewBag.SalasPublicas != null && ViewBag.SalasPublicas.Count > 0)
+                {
+                    @foreach (var sala in ViewBag.SalasPublicas)
+                    {
+                        <div class="card mb-2 border-primary">
+                            <div class="card-body p-3">
+                                <h6 class="card-title mb-1">
+                                    <i class="fas fa-comments text-primary me-2"></i>@sala.Nombre
+                                </h6>
+                                <p class="card-text small text-muted mb-2">@(sala.Descripcion ?? "Sin descripción")</p>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <i class="fas fa-users me-1"></i>Max: @sala.MaximoUsuarios
+                                    </small>
+                                    <a asp-action="Sala" asp-route-id="@sala.Id" class="btn btn-primary btn-sm">
+                                        <i class="fas fa-sign-in-alt me-1"></i>Entrar
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted">No hay salas disponibles.</p>
+                }
+                
+                <div class="d-grid gap-2 mt-3">
+                    <a asp-action="CrearSala" class="btn btn-success">
+                        <i class="fas fa-plus me-2"></i>Crear Nueva Sala
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-info-circle me-2"></i>Bienvenido al Chat</h5>
+            </div>
+            <div class="card-body text-center">
+                <div class="py-5">
+                    <i class="fas fa-comments fa-5x text-muted mb-4"></i>
+                    <h4>Selecciona una sala para comenzar</h4>
+                    <p class="text-muted">Elige una sala de la lista de la izquierda o crea una nueva para comenzar a chatear en tiempo real.</p>
+                    
+                    <div class="row mt-4">
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <i class="fas fa-bolt text-warning fa-2x mb-2"></i>
+                                    <h6>Tiempo Real</h6>
+                                    <small class="text-muted">Los mensajes se envían instantáneamente usando SignalR</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <i class="fas fa-users text-success fa-2x mb-2"></i>
+                                    <h6>Multiusuario</h6>
+                                    <small class="text-muted">Chatea con múltiples usuarios simultáneamente</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        @if (ViewBag.Usuario != null)
+        {
+            <div class="card mt-3">
+                <div class="card-header bg-secondary text-white">
+                    <h6><i class="fas fa-user me-2"></i>Tu Perfil</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Nombre:</strong> @ViewBag.Usuario.NombreCompleto</p>
+                            <p><strong>Usuario:</strong> @ViewBag.Usuario.NombreUsuario</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Email:</strong> @ViewBag.Usuario.Email</p>
+                            <p><strong>Última conexión:</strong> 
+                                @if (ViewBag.Usuario.UltimaConexion.HasValue)
+                                {
+                                    @ViewBag.Usuario.UltimaConexion.Value.ToString("dd/MM/yyyy HH:mm")
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Nunca</span>
+                                }
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

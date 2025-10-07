@@ -1,0 +1,340 @@
+@{
+    ViewData["Title"] = ViewBag.Sala?.Nombre ?? "Sala de Chat";
+}
+
+<div class="row">
+    <div class="col-md-9">
+        <div class="card">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-comments me-2"></i>@ViewBag.Sala.Nombre
+                </h5>
+                <div>
+                    <span class="badge bg-light text-dark" id="userCount">0 usuarios conectados</span>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div id="chatMessages" class="chat-messages" style="height: 400px; overflow-y: auto; padding: 15px; background-color: #f8f9fa;">
+                    @if (ViewBag.Mensajes != null)
+                    {
+                        @foreach (var mensaje in ViewBag.Mensajes)
+                        {
+                            <div class="message mb-2">
+                                <div class="d-flex">
+                                    <div class="flex-grow-1">
+                                        <strong class="text-primary">Usuario @mensaje.UsuarioId:</strong>
+                                        <span class="text-muted small">@mensaje.FechaEnvio.ToString("HH:mm")</span>
+                                        <div class="message-content">@mensaje.Contenido</div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+                <div class="p-3 border-top">
+                    <div id="typingIndicator" class="text-muted small mb-2" style="display: none;">
+                        <i class="fas fa-ellipsis-h"></i> <span id="typingUsers"></span> está escribiendo...
+                    </div>
+                    <div class="input-group">
+                        <input type="text" id="messageInput" class="form-control" placeholder="Escribe tu mensaje..." maxlength="1000" />
+                        <button class="btn btn-primary" type="button" id="sendButton">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h6><i class="fas fa-info-circle me-2"></i>Información de la Sala</h6>
+            </div>
+            <div class="card-body">
+                <p><strong>Nombre:</strong> @ViewBag.Sala.Nombre</p>
+                <p><strong>Descripción:</strong> @(ViewBag.Sala.Descripcion ?? "Sin descripción")</p>
+                <p><strong>Tipo:</strong> 
+                    @if (ViewBag.Sala.EsPublica)
+                    {
+                        <span class="badge bg-success">Pública</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning">Privada</span>
+                    }
+                </p>
+                <p><strong>Máximo usuarios:</strong> @ViewBag.Sala.MaximoUsuarios</p>
+                <p><strong>Creada:</strong> @ViewBag.Sala.FechaCreacion.ToString("dd/MM/yyyy")</p>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-success text-white">
+                <h6><i class="fas fa-users me-2"></i>Usuarios Conectados</h6>
+            </div>
+            <div class="card-body">
+                <div id="connectedUsers">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-spinner fa-spin"></i> Cargando...
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-secondary text-white">
+                <h6><i class="fas fa-cog me-2"></i>Acciones</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a asp-action="Index" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-arrow-left me-2"></i>Volver al Chat
+                    </a>
+                    <button class="btn btn-outline-danger btn-sm" id="leaveRoomButton">
+                        <i class="fas fa-sign-out-alt me-2"></i>Salir de la Sala
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Variables globales
+        const salaId = @ViewBag.Sala.Id;
+        const usuarioId = @Context.Session.GetInt32("UsuarioId");
+        const nombreUsuario = '@Context.Session.GetString("NombreUsuario")';
+        const nombreCompleto = '@Context.Session.GetString("NombreCompleto")';
+        
+        // Inicializar SignalR
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .build();
+
+        // Elementos del DOM
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const chatMessages = document.getElementById('chatMessages');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const typingUsers = document.getElementById('typingUsers');
+        const connectedUsers = document.getElementById('connectedUsers');
+        const userCount = document.getElementById('userCount');
+        const leaveRoomButton = document.getElementById('leaveRoomButton');
+
+        // Variables para typing indicator
+        let typingTimer;
+        let isTyping = false;
+        let usersTyping = new Set();
+
+        // Conectar a SignalR
+        connection.start().then(function () {
+            console.log('Conectado a SignalR');
+            
+            // Unirse a la sala
+            connection.invoke("JoinRoom", salaId).catch(function (err) {
+                console.error('Error al unirse a la sala:', err.toString());
+            });
+            
+            // Obtener usuarios conectados
+            connection.invoke("GetConnectedUsers", salaId).catch(function (err) {
+                console.error('Error al obtener usuarios conectados:', err.toString());
+            });
+            
+        }).catch(function (err) {
+            console.error('Error de conexión:', err.toString());
+            showError('Error de conexión. Recarga la página.');
+        });
+
+        // Eventos de SignalR
+        connection.on("ReceiveMessage", function (data) {
+            addMessageToChat(data);
+        });
+
+        connection.on("UsuarioUnioSala", function (data) {
+            addSystemMessage(`${data.Usuario.NombreCompleto} se unió a la sala`);
+            updateUserCount();
+        });
+
+        connection.on("UsuarioSalioSala", function (data) {
+            addSystemMessage(`${data.Usuario.NombreCompleto} salió de la sala`);
+            updateUserCount();
+        });
+
+        connection.on("UserTyping", function (data) {
+            usersTyping.add(data.Usuario.NombreCompleto);
+            updateTypingIndicator();
+        });
+
+        connection.on("UserStoppedTyping", function (data) {
+            usersTyping.delete(data.Usuario.NombreCompleto);
+            updateTypingIndicator();
+        });
+
+        connection.on("ConnectedUsers", function (data) {
+            updateConnectedUsersList(data.Usuarios);
+            userCount.textContent = `${data.Usuarios.length} usuarios conectados`;
+        });
+
+        // Eventos del DOM
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            } else {
+                handleTyping();
+            }
+        });
+
+        messageInput.addEventListener('input', handleTyping);
+        messageInput.addEventListener('blur', stopTyping);
+
+        leaveRoomButton.addEventListener('click', function() {
+            connection.invoke("LeaveRoom", salaId).then(function() {
+                window.location.href = '@Url.Action("Index", "Chat")';
+            });
+        });
+
+        // Funciones
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (message) {
+                connection.invoke("SendMessage", salaId, message).catch(function (err) {
+                    console.error('Error al enviar mensaje:', err.toString());
+                    showError('Error al enviar el mensaje');
+                });
+                messageInput.value = '';
+                stopTyping();
+            }
+        }
+
+        function addMessageToChat(data) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message mb-2';
+            
+            const time = new Date(data.FechaEnvio).toLocaleTimeString('es-ES', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            
+            messageDiv.innerHTML = `
+                <div class="d-flex">
+                    <div class="flex-grow-1">
+                        <strong class="text-primary">${data.Usuario.NombreCompleto}:</strong>
+                        <span class="text-muted small">${time}</span>
+                        <div class="message-content">${escapeHtml(data.Contenido)}</div>
+                    </div>
+                </div>
+            `;
+            
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function addSystemMessage(message) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message mb-2';
+            messageDiv.innerHTML = `
+                <div class="text-center">
+                    <small class="text-muted"><i class="fas fa-info-circle me-1"></i>${message}</small>
+                </div>
+            `;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function handleTyping() {
+            if (!isTyping) {
+                isTyping = true;
+                connection.invoke("UserTyping", salaId);
+            }
+            
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(stopTyping, 2000);
+        }
+
+        function stopTyping() {
+            if (isTyping) {
+                isTyping = false;
+                connection.invoke("UserStoppedTyping", salaId);
+            }
+            clearTimeout(typingTimer);
+        }
+
+        function updateTypingIndicator() {
+            if (usersTyping.size > 0) {
+                const users = Array.from(usersTyping);
+                if (users.length === 1) {
+                    typingUsers.textContent = users[0];
+                } else if (users.length === 2) {
+                    typingUsers.textContent = `${users[0]} y ${users[1]}`;
+                } else {
+                    typingUsers.textContent = `${users[0]} y ${users.length - 1} más`;
+                }
+                typingIndicator.style.display = 'block';
+            } else {
+                typingIndicator.style.display = 'none';
+            }
+        }
+
+        function updateConnectedUsersList(users) {
+            if (users.length === 0) {
+                connectedUsers.innerHTML = '<div class="text-muted small">No hay usuarios conectados</div>';
+                return;
+            }
+            
+            let html = '';
+            users.forEach(user => {
+                html += `
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="bg-success rounded-circle me-2" style="width: 8px; height: 8px;"></div>
+                        <small>${user.NombreCompleto}</small>
+                    </div>
+                `;
+            });
+            connectedUsers.innerHTML = html;
+        }
+
+        function updateUserCount() {
+            // Actualizar contador después de un breve delay
+            setTimeout(() => {
+                connection.invoke("GetConnectedUsers", salaId);
+            }, 500);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showError(message) {
+            // Crear alerta de error
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-danger alert-dismissible fade show';
+            alert.innerHTML = `
+                <i class="fas fa-exclamation-circle me-2"></i>${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            // Insertar al inicio del contenido principal
+            const main = document.querySelector('main');
+            main.insertBefore(alert, main.firstChild);
+            
+            // Auto-remover después de 5 segundos
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.remove();
+                }
+            }, 5000);
+        }
+
+        // Limpiar al salir de la página
+        window.addEventListener('beforeunload', function() {
+            if (connection.state === signalR.HubConnectionState.Connected) {
+                connection.invoke("LeaveRoom", salaId);
+            }
+        });
+    </script>
+}

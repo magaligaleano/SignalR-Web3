@@ -1,0 +1,117 @@
+@model SignalR.Data.EF.Sala
+
+@{
+    ViewData["Title"] = "Crear Sala";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h4><i class="fas fa-plus me-2"></i>Crear Nueva Sala</h4>
+            </div>
+            <div class="card-body">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <i class="fas fa-exclamation-circle me-2"></i>@ViewBag.Error
+                    </div>
+                }
+
+                <form asp-action="CrearSala" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                    
+                    <div class="form-group mb-3">
+                        <label asp-for="Nombre" class="form-label">
+                            <i class="fas fa-comments me-2"></i>Nombre de la Sala
+                        </label>
+                        <input asp-for="Nombre" class="form-control" placeholder="Ingrese el nombre de la sala" />
+                        <span asp-validation-for="Nombre" class="text-danger"></span>
+                    </div>
+                    
+                    <div class="form-group mb-3">
+                        <label asp-for="Descripcion" class="form-label">
+                            <i class="fas fa-info-circle me-2"></i>Descripción (Opcional)
+                        </label>
+                        <textarea asp-for="Descripcion" class="form-control" rows="3" placeholder="Describe de qué trata esta sala..."></textarea>
+                        <span asp-validation-for="Descripcion" class="text-danger"></span>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
+                                <label asp-for="MaximoUsuarios" class="form-label">
+                                    <i class="fas fa-users me-2"></i>Máximo de Usuarios
+                                </label>
+                                <input asp-for="MaximoUsuarios" type="number" class="form-control" min="2" max="100" value="50" />
+                                <span asp-validation-for="MaximoUsuarios" class="text-danger"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
+                                <label class="form-label">
+                                    <i class="fas fa-eye me-2"></i>Visibilidad
+                                </label>
+                                <div class="form-check">
+                                    <input asp-for="EsPublica" class="form-check-input" type="checkbox" checked />
+                                    <label asp-for="EsPublica" class="form-check-label">
+                                        Sala Pública (visible para todos)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a asp-action="Index" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left me-2"></i>Cancelar
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-plus me-2"></i>Crear Sala
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header bg-info text-white">
+                <h6><i class="fas fa-info-circle me-2"></i>Información sobre las Salas</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-eye text-success me-2"></i>Salas Públicas</h6>
+                        <ul class="small text-muted">
+                            <li>Visibles para todos los usuarios</li>
+                            <li>Cualquiera puede unirse</li>
+                            <li>Aparecen en la lista principal</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-eye-slash text-warning me-2"></i>Salas Privadas</h6>
+                        <ul class="small text-muted">
+                            <li>Solo visibles para miembros</li>
+                            <li>Requieren invitación</li>
+                            <li>Mayor privacidad</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <small class="text-muted">
+                    <strong>Validaciones:</strong><br>
+                    • Nombre de la sala: hasta 100 caracteres, obligatorio<br>
+                    • Descripción: hasta 500 caracteres, opcional<br>
+                    • Máximo de usuarios: entre 2 y 100 personas
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}
